@@ -1,0 +1,140 @@
+{{- $uiAuth := .Values.auth.uiPassword -}}
+{{- if and $uiAuth.enabled (not $uiAuth.existingSecret) (not $uiAuth.value) -}}
+{{- fail "auth.uiPassword.enabled requires auth.uiPassword.value or auth.uiPassword.existingSecret" -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pichamber.fullname" . }}
+  labels:
+    {{- include "pichamber.labels" . | nindent 4 }}
+spec:
+  # PiChamber is a single-owner server with on-disk state: never run two pods.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pichamber.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if and $uiAuth.enabled (not $uiAuth.existingSecret) }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "pichamber.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: pichamber
+          image: {{ include "pichamber.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Passing args makes the entrypoint skip its own password check and
+          # exec this command after dropping privileges; the password (if any)
+          # is read from PICHAMBER_UI_PASSWORD.
+          args:
+            - bun
+            - /home/pichamber/packages/web/bin/cli.js
+            - serve
+            - --foreground
+            - --port
+            - "3000"
+            - --host
+            - 0.0.0.0
+          env:
+            {{- if $uiAuth.enabled }}
+            - name: PICHAMBER_UI_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pichamber.passwordSecretName" . }}
+                  key: {{ $uiAuth.existingSecretKey }}
+            {{- else }}
+            - name: PICHAMBER_ALLOW_UNAUTHENTICATED_LAN
+              value: "true"
+            {{- end }}
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: {{ tpl (toString $value) $ | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          {{- with .Values.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            {{- range $name, $volume := .Values.persistence }}
+            - name: {{ $name }}
+              mountPath: {{ $volume.mountPath }}
+              {{- with $volume.subPath }}
+              subPath: {{ . }}
+              {{- end }}
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        {{- range $name, $volume := .Values.persistence }}
+        - name: {{ $name }}
+          {{- if $volume.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "pichamber.claimName" (dict "root" $ "name" $name "volume" $volume) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

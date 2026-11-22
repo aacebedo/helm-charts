@@ -1,0 +1,13 @@
+apiVersion: v2
+name: pichamber
+description: PiChamber, a browser workspace for the Pi coding agent
+type: application
+version: 0.2.0
+appVersion: 1.0.7
+home: https://github.com/RyderAsKing/PiChamber
+sources:
+  - https://github.com/RyderAsKing/PiChamber
+keywords:
+  - pi
+  - ai
+  - coding-agent

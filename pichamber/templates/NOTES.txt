@@ -1,0 +1,14 @@
+PiChamber {{ .Chart.AppVersion }} deployed.
+{{- if .Values.ingress.enabled }}
+
+  URL: http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ tpl .Values.ingress.host . }}
+{{- else }}
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "pichamber.fullname" . }} 3000:{{ .Values.service.port }}
+  then open http://127.0.0.1:3000
+{{- end }}
+{{- if not .Values.auth.uiPassword.enabled }}
+
+WARNING: the PiChamber UI password is disabled. Every route must be protected
+by an authenticating proxy; the Service itself is unauthenticated.
+{{- end }}

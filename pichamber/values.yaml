@@ -1,0 +1,163 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/ryderasking/pichamber
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+auth:
+  # Built-in PiChamber UI password. Disable it only when an authenticating
+  # reverse proxy (e.g. a Traefik OIDC middleware) protects every route.
+  uiPassword:
+    enabled: true
+    # Inline password. Ignored when existingSecret is set.
+    value: ""
+    existingSecret: ""
+    existingSecretKey: ui-password
+
+# Extra environment variables (e.g. provider API keys referenced in models.json).
+env: {}
+# Raw EnvVar entries, for valueFrom references.
+extraEnv: []
+envFrom: []
+
+persistence:
+  # PiChamber settings, JWT secret, trusted devices, daemon state.
+  config:
+    enabled: true
+    mountPath: /home/pichamber/.config/pichamber
+    existingClaim: ""
+    subPath: ""
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 1Gi
+    annotations: {}
+  # Pi agent directory: auth.json, settings, models, sessions, extensions, skills.
+  agent:
+    enabled: true
+    mountPath: /home/pichamber/.pi/agent
+    existingClaim: ""
+    subPath: ""
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
+    annotations: {}
+  # SSH key generated on first start (used for git over SSH).
+  ssh:
+    enabled: true
+    mountPath: /home/pichamber/.ssh
+    existingClaim: ""
+    subPath: ""
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 64Mi
+    annotations: {}
+  # Project checkouts.
+  workspaces:
+    enabled: true
+    mountPath: /home/pichamber/workspaces
+    existingClaim: ""
+    subPath: ""
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 20Gi
+    annotations: {}
+
+extraVolumes: []
+extraVolumeMounts: []
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: pichamber.localhost
+  path: /
+  pathType: Prefix
+  tls:
+    enabled: false
+    # Defaults to <fullname>-tls.
+    secretName: ""
+
+# Restricts what the agent (and anything it runs) can reach.
+networkPolicy:
+  enabled: false
+  ingress:
+    # Peers allowed to reach the http port (e.g. the ingress controller).
+    # Empty = any source.
+    from: []
+  egress:
+    dns:
+      enabled: true
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    # Egress to 0.0.0.0/0 (LLM providers, git forges, package registries).
+    # List the CIDRs to block in `except` (pod/service CIDRs, LAN, VPN,
+    # link-local, node IPs...). Empty = every IPv4 destination is allowed.
+    internet:
+      enabled: true
+      except: []
+    # Additional raw NetworkPolicyEgressRule entries (e.g. an internal LLM proxy).
+    extra: []
+
+podAnnotations: {}
+podLabels: {}
+
+# The image entrypoint starts as root, chowns the mount roots to 1000:1000 and
+# then permanently drops to uid 1000 with no capabilities (setpriv).
+podSecurityContext: {}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETUID
+      - SETGID
+      - SETPCAP
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 4Gi
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 20
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+dnsConfig: {}
