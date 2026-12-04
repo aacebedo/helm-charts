@@ -1,0 +1,25 @@
+auth:
+  uiPassword:
+    value: ci-password
+shareProcessNamespace: true
+service:
+  extraPorts:
+    - name: ssh
+      port: 2222
+      targetPort: 2222
+      protocol: TCP
+networkPolicy:
+  enabled: true
+  ingress:
+    from:
+      - podSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+    extra:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+        ports:
+          - port: 2222
+            protocol: TCP

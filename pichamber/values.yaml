@@ -76,6 +76,9 @@ extraVolumeMounts: []
 service:
   type: ClusterIP
   port: 3000
+  # Additional raw ServicePort entries (e.g. a server started next to
+  # PiChamber in the same container). Use a numeric targetPort.
+  extraPorts: []
 
 ingress:
   enabled: false
@@ -96,6 +99,8 @@ networkPolicy:
     # Peers allowed to reach the http port (e.g. the ingress controller).
     # Empty = any source.
     from: []
+    # Additional raw NetworkPolicyIngressRule entries (e.g. for service.extraPorts).
+    extra: []
   egress:
     dns:
       enabled: true
@@ -117,6 +122,10 @@ networkPolicy:
 
 podAnnotations: {}
 podLabels: {}
+
+# Run the pod's pause container as PID 1. It reaps orphaned processes (shells,
+# editor servers) that PiChamber, as PID 1, would leave as zombies.
+shareProcessNamespace: false
 
 # The image entrypoint starts as root, chowns the mount roots to 1000:1000 and
 # then permanently drops to uid 1000 with no capabilities (setpriv).

@@ -21,6 +21,9 @@ spec:
       from:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+    {{- with $np.ingress.extra }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
   egress:
     {{- if $np.egress.dns.enabled }}
     - to:
