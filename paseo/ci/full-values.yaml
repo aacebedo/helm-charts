@@ -24,9 +24,10 @@ persistence:
   home:
     existingClaim: paseo
     subPath: home
-  workspace:
-    existingClaim: paseo
-    subPath: workspace
+  cache:
+    enabled: true
+    existingClaim: paseo-cache
+    mountPath: /var/cache/paseo
 ingress:
   enabled: true
   host: paseo.example.com

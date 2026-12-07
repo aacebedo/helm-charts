@@ -2,7 +2,7 @@ apiVersion: v2
 name: paseo
 description: Paseo daemon and web UI, one interface for Claude Code, Codex, Pi and other coding agents
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: 0.19.3
 home: https://paseo.sh
 sources:

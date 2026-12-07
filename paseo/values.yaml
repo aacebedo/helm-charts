@@ -42,8 +42,11 @@ args: []
 # Raw init containers, run before the daemon.
 initContainers: []
 
+# Volumes, one per entry (name: entry key). Add entries for more mounts:
+# `existingClaim` uses a PVC created outside the chart, `subPath` mounts one of
+# its folders, `enabled: false` mounts an emptyDir.
 persistence:
-  # Paseo state (.paseo), agent credentials and configs, worktrees.
+  # Paseo state (.paseo), projects, agent credentials and configs, worktrees.
   home:
     enabled: true
     mountPath: /home/paseo
@@ -53,17 +56,6 @@ persistence:
     accessModes:
       - ReadWriteOnce
     size: 10Gi
-    annotations: {}
-  # Code the daemon and its agents work on (the image's working directory).
-  workspace:
-    enabled: true
-    mountPath: /workspace
-    existingClaim: ""
-    subPath: ""
-    storageClass: ""
-    accessModes:
-      - ReadWriteOnce
-    size: 20Gi
     annotations: {}
 
 extraVolumes: []
