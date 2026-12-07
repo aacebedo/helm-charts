@@ -1,0 +1,21 @@
+Paseo {{ .Chart.AppVersion }} deployed.
+{{- if .Values.ingress.enabled }}
+
+  Web UI: http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ tpl .Values.ingress.host . }}
+  Mobile app: Add host → Direct connection, host {{ tpl .Values.ingress.host . }},
+  port {{ if .Values.ingress.tls.enabled }}443 with Use SSL{{ else }}80{{ end }}.
+{{- else }}
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "paseo.fullname" . }} 6767:{{ .Values.service.port }}
+  then open http://127.0.0.1:6767
+{{- end }}
+{{- if .Values.relay.enabled }}
+
+Relay pairing (QR code and link):
+  kubectl -n {{ .Release.Namespace }} exec -it deploy/{{ include "paseo.fullname" . }} -- gosu paseo paseo daemon pair
+{{- end }}
+{{- if not .Values.auth.password.enabled }}
+
+WARNING: the daemon password is disabled. Any client that reaches the
+Service controls the daemon and its agents.
+{{- end }}

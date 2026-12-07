@@ -1,0 +1,45 @@
+auth:
+  password:
+    existingSecret: paseo-credentials
+relay:
+  enabled: true
+hostnames:
+  - paseo.lan
+runtimeClassName: kata
+shareProcessNamespace: true
+command:
+  - sh
+  - -c
+  - exec /usr/local/bin/paseo-docker-entrypoint
+initContainers:
+  - name: init
+    image: alpine:3.22
+    command: ["true"]
+startupProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  failureThreshold: 60
+persistence:
+  home:
+    existingClaim: paseo
+    subPath: home
+  workspace:
+    existingClaim: paseo
+    subPath: workspace
+ingress:
+  enabled: true
+  host: paseo.example.com
+  tls:
+    enabled: true
+networkPolicy:
+  enabled: true
+  ingress:
+    from:
+      - podSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+  egress:
+    internet:
+      except:
+        - 10.0.0.0/8

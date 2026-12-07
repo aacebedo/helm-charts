@@ -1,0 +1,173 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/getpaseo/paseo
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+auth:
+  # Daemon password (PASEO_PASSWORD). Every HTTP and WebSocket client must
+  # send it, except the /api/health probe. Disable it only on a trusted
+  # network: the daemon then accepts any client.
+  password:
+    enabled: true
+    # Inline password. Ignored when existingSecret is set.
+    value: ""
+    existingSecret: ""
+    existingSecretKey: password
+
+# Outbound end-to-end encrypted relay for device pairing (PASEO_RELAY_ENABLED).
+# null leaves the daemon's config.json value.
+relay:
+  enabled: null
+
+# DNS names clients use to reach the daemon (PASEO_HOSTNAMES). The ingress
+# host is added automatically. IPs and localhost are always allowed.
+hostnames: []
+
+# Extra environment variables (e.g. provider API keys). Values go through tpl.
+env: {}
+# Raw EnvVar entries, for valueFrom references.
+extraEnv: []
+envFrom: []
+
+# Replaces the image entrypoint/command. Empty = image defaults (tini, then
+# the entrypoint drops to the paseo user and starts the daemon).
+command: []
+args: []
+
+# Raw init containers, run before the daemon.
+initContainers: []
+
+persistence:
+  # Paseo state (.paseo), agent credentials and configs, worktrees.
+  home:
+    enabled: true
+    mountPath: /home/paseo
+    existingClaim: ""
+    subPath: ""
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+    annotations: {}
+  # Code the daemon and its agents work on (the image's working directory).
+  workspace:
+    enabled: true
+    mountPath: /workspace
+    existingClaim: ""
+    subPath: ""
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 20Gi
+    annotations: {}
+
+extraVolumes: []
+extraVolumeMounts: []
+
+service:
+  type: ClusterIP
+  port: 6767
+  # Additional raw ServicePort entries (e.g. a server started next to the
+  # daemon in the same container). Use a numeric targetPort.
+  extraPorts: []
+
+# Serves the web UI and the daemon API/WebSocket on the same origin.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: paseo.localhost
+  path: /
+  pathType: Prefix
+  tls:
+    enabled: false
+    # Defaults to <fullname>-tls.
+    secretName: ""
+
+# Restricts what the daemon (and the agents it runs) can reach.
+networkPolicy:
+  enabled: false
+  ingress:
+    # Peers allowed to reach the http port (e.g. the ingress controller).
+    # Empty = any source.
+    from: []
+    # Additional raw NetworkPolicyIngressRule entries (e.g. for service.extraPorts).
+    extra: []
+  egress:
+    dns:
+      enabled: true
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    # Egress to 0.0.0.0/0 (LLM providers, relay, git forges, registries).
+    # List the CIDRs to block in `except` (pod/service CIDRs, LAN, VPN,
+    # link-local, node IPs...). Empty = every IPv4 destination is allowed.
+    internet:
+      enabled: true
+      except: []
+    # Additional raw NetworkPolicyEgressRule entries.
+    extra: []
+
+podAnnotations: {}
+podLabels: {}
+
+# e.g. kata, to run the pod in a micro-VM.
+runtimeClassName: ""
+
+# Run the pod's pause container as PID 1 (reaps orphaned processes).
+shareProcessNamespace: false
+
+# The image entrypoint starts as root, chowns the home directories it creates
+# and then drops to uid 1000 (gosu).
+podSecurityContext: {}
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 4Gi
+
+# Raw probes. Empty = none.
+startupProbe: {}
+livenessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  initialDelaySeconds: 20
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+readinessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+dnsConfig: {}
