@@ -118,6 +118,11 @@ runtimeClassName: ""
 # Run the pod's pause container as PID 1 (reaps orphaned processes).
 shareProcessNamespace: false
 
+# Pod hostname, defaults to the pod name (new on every restart). Set it to keep
+# state keyed on the hostname, e.g. the VS Code tunnel login (`code tunnel`
+# encrypts ~/.vscode/cli/token.json with the hostname).
+hostname: ""
+
 # The image entrypoint starts as root, chowns the home directories it creates
 # and then drops to uid 1000 (gosu).
 podSecurityContext: {}
